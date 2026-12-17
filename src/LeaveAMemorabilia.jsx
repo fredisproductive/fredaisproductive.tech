@@ -39,6 +39,17 @@ const TYPEWRITER_STAGE_H = 670
 const STACK_QUERY = '(max-width: 767px)'
 /** Width where the instructions and typewriter sit side by side without overlapping. */
 const SIDE_BY_SIDE_MIN_PX = 1240
+/** Instruction copy, in the side-by-side layout. Font size scales with the gap beside the typewriter. */
+const INSTRUCTION_LEFT = 151
+const INSTRUCTION_TOP = 229
+const INSTRUCTION_WIDTH = 387
+const INSTRUCTION_HEADING_PX = 24
+const INSTRUCTION_BODY_PX = 14
+const INSTRUCTION_GAP_PX = 19
+const INSTRUCTION_BODY_H = 53
+const INSTRUCTION_BLOCK_H = INSTRUCTION_HEADING_PX + INSTRUCTION_GAP_PX + INSTRUCTION_BODY_H
+const INSTRUCTION_SCALE_MAX = 1.8
+const INSTRUCTION_TYPEWRITER_GAP = 40
 const SHEET_FILL = '#EDEDED'
 const PAPER_SHADOW = '0 14px 28px rgba(28, 34, 42, 0.16), 0 2px 6px rgba(28, 34, 42, 0.1)'
 const CARD_SHADOW = '0 10px 18px rgba(28, 34, 42, 0.16), 0 2px 4px rgba(28, 34, 42, 0.08)'
@@ -82,7 +93,7 @@ function insertChar(lines, cursor, ch, color, restTop) {
   }
 
   if (!canFeedLine(cursor.line, restTop)) {
-    return { lines: nextLines, cursor, newPage: true }
+    return { lines, cursor, blocked: true }
   }
 
   const text = lineToString(nextLines[cursor.line])
@@ -156,37 +167,6 @@ function deleteChar(lines, cursor) {
   }
 }
 
-/** Finished sheet stays in the gallery; the next line starts on a realigned page. */
-function splitForNewPage(lines, cursor, ch, color) {
-  const finished = lines.map((ln) => [...ln])
-  const text = lineToString(finished[cursor.line] || [])
-  const wordStart = text.lastIndexOf(' ') + 1
-
-  if (ch && ch !== ' ' && wordStart > 0 && wordStart < text.length) {
-    const word = finished[cursor.line].slice(wordStart)
-    finished[cursor.line] = finished[cursor.line].slice(0, wordStart - 1)
-    return {
-      finished,
-      lines: [[...word, { ch, color }]],
-      cursor: { line: 0, col: word.length + 1 },
-    }
-  }
-
-  if (ch && ch !== ' ') {
-    return {
-      finished,
-      lines: [[{ ch, color }]],
-      cursor: { line: 0, col: 1 },
-    }
-  }
-
-  return {
-    finished,
-    lines: [emptyLine()],
-    cursor: { line: 0, col: 0 },
-  }
-}
-
 function formatDateMdY(d) {
   const mm = String(d.getMonth() + 1).padStart(2, '0')
   const dd = String(d.getDate()).padStart(2, '0')
@@ -218,12 +198,20 @@ export default function LeaveAMemorabilia({ onBack }) {
   )
   const [stageScale, setStageScale] = useState(1)
   const [fitScale, setFitScale] = useState(1)
+  const [instructionScale, setInstructionScale] = useState(1)
   const paperRestTopRef = useRef(PAPER_REST_TOP_PX)
   const [paperRestTop, setPaperRestTop] = useState(PAPER_REST_TOP_PX)
 
   const inkColor = '#191717'
+  const [limitHint, setLimitHint] = useState(false)
+  const atCharLimit =
+    paperStarted &&
+    cursor.col >= MAX_COLS &&
+    !canFeedLine(cursor.line, paperRestTop)
   const rawCarriageX = PAPER_FEED_START_PX - cursor.col * CHAR_WIDTH_PX
-  const carriageX = Math.max(rawCarriageX, -PAPER_FEED_MAX_LEFT_PX)
+  const carriageX = atCharLimit
+    ? PAPER_FEED_START_PX
+    : Math.max(rawCarriageX, -PAPER_FEED_MAX_LEFT_PX)
   const paperY = -Math.min(cursor.line * LINE_HEIGHT_PX, maxPaperUp(paperRestTop))
 
   useEffect(() => {
@@ -283,11 +271,23 @@ export default function LeaveAMemorabilia({ onBack }) {
     return () => observer.disconnect()
   }, [stacked])
 
-  useEffect(() => {
-    if (stacked) return
+  useLayoutEffect(() => {
+    if (stacked) {
+      setInstructionScale(1)
+      return
+    }
     const measure = () => {
-      const next = Math.min(1, document.documentElement.clientWidth / SIDE_BY_SIDE_MIN_PX)
-      setFitScale((prev) => (Math.abs(prev - next) < 0.01 ? prev : next))
+      const w = document.documentElement.clientWidth
+      const nextFit = Math.min(1, w / SIDE_BY_SIDE_MIN_PX)
+      setFitScale((prev) => (Math.abs(prev - nextFit) < 0.01 ? prev : nextFit))
+
+      const typeLeft = w - SIDE_MARGIN_PX - TYPEWRITER_SPAN_PX
+      const widthScale =
+        (typeLeft - INSTRUCTION_LEFT - INSTRUCTION_TYPEWRITER_GAP) / INSTRUCTION_WIDTH
+      const heightScale = (INSTRUCTION_TOP + INSTRUCTION_BLOCK_H - 52) / INSTRUCTION_BLOCK_H
+      const next = Math.min(INSTRUCTION_SCALE_MAX, widthScale, heightScale)
+      const clamped = Math.max(1, Number.isFinite(next) ? next : 1)
+      setInstructionScale((prev) => (Math.abs(prev - clamped) < 0.012 ? prev : clamped))
     }
     measure()
     window.addEventListener('resize', measure)
@@ -316,6 +316,7 @@ export default function LeaveAMemorabilia({ onBack }) {
       cursor: { line: 0, col: 0 },
     })
     setAuthorName('')
+    setLimitHint(false)
     window.requestAnimationFrame(() => focusComposer())
   }
 
@@ -339,43 +340,10 @@ export default function LeaveAMemorabilia({ onBack }) {
     resetPaperForNextGuest()
   }
 
-  const alignPage = () => {
-    const scroller = rootRef.current?.closest('.h-screen')
-    if (scroller) scroller.scrollTop = 0
-  }
-
-  const archivePage = (pageLines) => {
-    const flat = pageLines.map((ln) => lineToString(ln))
-    while (flat.length > 0 && flat[flat.length - 1].trim() === '') flat.pop()
-    if (!flat.some((ln) => ln.trim().length > 0)) return
-    const ts = new Date()
-    setSnapshots((prev) => [
-      ...prev,
-      {
-        id: `${ts.getTime()}-${prev.length}`,
-        at: ts.toISOString(),
-        name: authorName.trim() || 'anon',
-        lines: flat,
-      },
-    ])
-  }
-
-  const beginNewPage = (pageLines, pageCursor) => {
-    alignPage()
-    const hasText = pageLines.some((ln) => ln.length > 0)
-    commitDraft({
-      paperStarted: hasText,
-      lines: pageLines,
-      cursor: pageCursor,
-    })
-  }
-
   const advanceLine = () => {
     const draft = draftRef.current
     if (!canFeedLine(draft.cursor.line, paperRestTopRef.current)) {
-      const next = splitForNewPage(draft.lines, draft.cursor, '', inkColor)
-      archivePage(next.finished)
-      beginNewPage(next.lines, next.cursor)
+      setLimitHint(true)
       return
     }
     const nextLine = draft.cursor.line + 1
@@ -408,6 +376,7 @@ export default function LeaveAMemorabilia({ onBack }) {
       const removed = deleteChar(draft.lines, draft.cursor)
       const empty =
         removed.cleared || removed.lines.every((ln) => ln.length === 0)
+      setLimitHint(false)
       commitDraft({
         paperStarted: !empty,
         lines: empty ? [emptyLine()] : removed.lines,
@@ -436,12 +405,11 @@ export default function LeaveAMemorabilia({ onBack }) {
         inkColor,
         paperRestTopRef.current,
       )
-      if (inserted.newPage) {
-        const next = splitForNewPage(baseLines, baseCursor, ch, inkColor)
-        archivePage(next.finished)
-        beginNewPage(next.lines, next.cursor)
+      if (inserted.blocked) {
+        setLimitHint(true)
         return
       }
+      setLimitHint(false)
       commitDraft({
         paperStarted: true,
         lines: inserted.lines,
@@ -511,12 +479,18 @@ export default function LeaveAMemorabilia({ onBack }) {
                 >
                   ← back to portfolio
                 </button>
-                <h1 className="font-['Source_Serif_4'] text-[22px] italic leading-snug text-black sm:text-[24px]">
+                <h1
+                  className="font-['Source_Serif_4'] italic leading-snug text-black"
+                  style={{ fontSize: INSTRUCTION_HEADING_PX * Math.min(1, Math.max(0.68, stageScale)) }}
+                >
                   <span>leave a </span>
                   <span className="font-bold">memorabilia</span>
                   <span>{' ⋆｡𖦹°‧★ !'}</span>
                 </h1>
-                <div className="max-w-[28rem] font-['Manrope'] text-[14px] leading-normal text-black">
+                <div
+                  className="max-w-full font-['Manrope'] leading-normal text-black"
+                  style={{ fontSize: INSTRUCTION_BODY_PX * Math.min(1, Math.max(0.86, stageScale)) }}
+                >
                   <p className="mb-0">write something out for me/anyone to read! </p>
                   <p>
                     <span>but don&apos;t try anything </span>
@@ -526,7 +500,12 @@ export default function LeaveAMemorabilia({ onBack }) {
                     <span>...</span>
                   </p>
                 </div>
-                <div className="relative h-[160px] w-[230px]">
+                <button
+                  type="button"
+                  aria-label="view the archive"
+                  onClick={() => setSnapshotsOpen(true)}
+                  className="relative h-[160px] w-[230px] cursor-pointer border-0 bg-transparent p-0 text-left"
+                >
                   <div
                     className="absolute left-[79px] top-0 z-[20] h-[105px] w-[80px] rounded-[5px]"
                     style={{ backgroundColor: SHEET_FILL, boxShadow: CARD_SHADOW }}
@@ -545,7 +524,7 @@ export default function LeaveAMemorabilia({ onBack }) {
                   <div className="absolute left-[18px] top-[46px] z-[25] h-[35px] w-[60px]">
                     <img alt="" src={cardScribbleFront} className="h-full w-full object-contain" />
                   </div>
-                </div>
+                </button>
                 <button
                   type="button"
                   onClick={() => setSnapshotsOpen(true)}
@@ -567,57 +546,82 @@ export default function LeaveAMemorabilia({ onBack }) {
               ← back to portfolio
             </button>
 
-            <h1 className="absolute left-[151px] top-[229px] font-['Source_Serif_4'] text-[24px] italic leading-none text-black">
-              <span className="inline-block whitespace-nowrap">
-                <span>leave a </span>
-                <span className="font-bold">memorabilia</span>
-                <span>{' ⋆｡𖦹°‧★ !'}</span>
-              </span>
-            </h1>
-
-            <div className="absolute left-[150px] top-[272px] h-[53px] w-[387px] font-['Manrope'] text-[14px] leading-normal text-black">
-              <p className="mb-0">
-                write something out for me/anyone to read!{' '}
-              </p>
-              <p>
-                <span>but don&apos;t try anything </span>
-                <span className="font-bold">fishy</span>
-                <span>...it won&apos;t work...</span>
-                <span className="font-bold">i warned you</span>
-                <span>...</span>
-              </p>
-            </div>
-
             <div
-              className="absolute left-[225.71px] top-[347px] z-[20] h-[130.924px] w-[100.531px] rounded-[5px]"
-              style={{ backgroundColor: SHEET_FILL, boxShadow: CARD_SHADOW }}
-            />
-            <div
-              className="absolute left-[241.4px] top-[376.96px] z-[21] h-[30.803px] w-[74.401px]"
-              aria-hidden
+              className="absolute"
+              style={{
+                left: INSTRUCTION_LEFT,
+                top: INSTRUCTION_TOP - (instructionScale - 1) * INSTRUCTION_BLOCK_H,
+                width: INSTRUCTION_WIDTH * instructionScale,
+              }}
             >
-              <img
-                alt=""
-                src={cardScribbleBack}
-                className="h-full w-full object-contain"
-              />
-            </div>
+              <h1
+                className="font-['Source_Serif_4'] italic leading-none text-black"
+                style={{ fontSize: INSTRUCTION_HEADING_PX * instructionScale }}
+              >
+                <span className="inline-block whitespace-nowrap">
+                  <span>leave a </span>
+                  <span className="font-bold">memorabilia</span>
+                  <span>{' ⋆｡𖦹°‧★ !'}</span>
+                </span>
+              </h1>
 
-            <div className="absolute left-[147px] top-[362.59px] z-[22] flex h-[149.914px] w-[126.994px] items-center justify-center">
-              <div className="flex-none rotate-[-12.78deg]">
-                <div
-                  className="h-[130.924px] w-[100.531px] rounded-[5px] border border-[rgba(0,0,0,0.08)]"
-                  style={{ backgroundColor: SHEET_FILL, boxShadow: CARD_SHADOW }}
-                />
+              <div
+                className="font-['Manrope'] leading-normal text-black"
+                style={{
+                  marginTop: INSTRUCTION_GAP_PX * instructionScale,
+                  height: INSTRUCTION_BODY_H * instructionScale,
+                  fontSize: INSTRUCTION_BODY_PX * instructionScale,
+                }}
+              >
+                <p className="mb-0">
+                  write something out for me/anyone to read!{' '}
+                </p>
+                <p>
+                  <span>but don&apos;t try anything </span>
+                  <span className="font-bold">fishy</span>
+                  <span>...it won&apos;t work...</span>
+                  <span className="font-bold">i warned you</span>
+                  <span>...</span>
+                </p>
               </div>
             </div>
-            <div className="absolute left-[167.92px] top-[402.48px] z-[25] h-[43.524px] w-[75.076px]">
-              <img
-                alt=""
-                src={cardScribbleFront}
-                className="h-full w-full object-contain"
+
+            <button
+              type="button"
+              aria-label="view the archive"
+              onClick={() => setSnapshotsOpen(true)}
+              className="absolute left-[147px] top-[347px] z-[20] h-[166px] w-[180px] cursor-pointer border-0 bg-transparent p-0"
+            >
+              <div
+                className="absolute left-[78.71px] top-0 h-[130.924px] w-[100.531px] rounded-[5px]"
+                style={{ backgroundColor: SHEET_FILL, boxShadow: CARD_SHADOW }}
               />
-            </div>
+              <div
+                className="absolute left-[94.4px] top-[29.96px] h-[30.803px] w-[74.401px]"
+                aria-hidden
+              >
+                <img
+                  alt=""
+                  src={cardScribbleBack}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div className="absolute left-0 top-[15.59px] flex h-[149.914px] w-[126.994px] items-center justify-center">
+                <div className="flex-none rotate-[-12.78deg]">
+                  <div
+                    className="h-[130.924px] w-[100.531px] rounded-[5px] border border-[rgba(0,0,0,0.08)]"
+                    style={{ backgroundColor: SHEET_FILL, boxShadow: CARD_SHADOW }}
+                  />
+                </div>
+              </div>
+              <div className="absolute left-[20.92px] top-[55.48px] z-[5] h-[43.524px] w-[75.076px]">
+                <img
+                  alt=""
+                  src={cardScribbleFront}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+            </button>
 
             <button
               type="button"
@@ -852,6 +856,21 @@ export default function LeaveAMemorabilia({ onBack }) {
                   }}
                 />
               </div>
+
+              {limitHint && (
+                <div
+                  role="status"
+                  className="pointer-events-none absolute z-[40] flex items-center justify-center px-8"
+                  style={{ left: 89, top: 219, width: 531, height: 423 }}
+                >
+                  <p className="limit-hint m-0 rounded-[10px] bg-[#191717]/95 px-4 py-3 text-center font-['Manrope'] text-[13px] leading-snug text-white shadow-[0_12px_24px_rgba(28,34,42,0.28)]">
+                    <span className="block whitespace-nowrap">max character limit hit!</span>
+                    <span className="block whitespace-nowrap">
+                      edit your message or click &quot;done!&quot; once finished :D
+                    </span>
+                  </p>
+                </div>
+              )}
 
               <div
                 className="pointer-events-none absolute overflow-hidden"
