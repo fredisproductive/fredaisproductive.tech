@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import LeaveYourMark from './LeaveYourMark.jsx'
+import LeaveAMemorabilia from './LeaveAMemorabilia.jsx'
 
 const imgLinkedin = "/assets/linkedin.png"
 const imgGithub = "/assets/github.png"
@@ -23,7 +23,7 @@ function App() {
   const [typedName, setTypedName] = useState('')
   const [showCursor, setShowCursor] = useState(true)
   const [view, setView] = useState(
-    typeof window !== 'undefined' && window.location.pathname === '/leave-your-mark'
+    typeof window !== 'undefined' && window.location.pathname === '/leave-a-memorabilia'
       ? 'leave'
       : 'home',
   )
@@ -44,14 +44,14 @@ function App() {
   useEffect(() => {
     const handlePop = () => {
       const path = window.location.pathname
-      setView(path === '/leave-your-mark' ? 'leave' : 'home')
+      setView(path === '/leave-a-memorabilia' ? 'leave' : 'home')
     }
     window.addEventListener('popstate', handlePop)
     return () => window.removeEventListener('popstate', handlePop)
   }, [])
 
   const navigateView = (target) => {
-    const path = target === 'leave' ? '/leave-your-mark' : '/'
+    const path = target === 'leave' ? '/leave-a-memorabilia' : '/'
     window.history.pushState({}, '', path)
     setView(target)
   }
@@ -450,7 +450,7 @@ function App() {
         className="dot-pattern relative w-full min-h-screen"
         style={{ margin: 0, padding: 0 }}
       >
-        <LeaveYourMark onBack={() => navigateView('home')} />
+        <LeaveAMemorabilia onBack={() => navigateView('home')} />
       </div>
     )
   }
@@ -510,7 +510,7 @@ function App() {
                   darkMode ? 'text-[#E7E7E7] opacity-70' : 'text-[#191717] opacity-70'
                 }`}
               >
-                leave your mark
+                leave a memorabilia
               </button>
             </div>
           )}
@@ -567,7 +567,7 @@ function App() {
 
           {/* Hover menu - shows list of all sections in vertical list */}
           {showMenu && (
-            <div className="absolute right-[12px] top-0 flex flex-col gap-[8px] py-[10px]">
+            <div className="absolute right-[12px] top-0 flex flex-col items-end gap-[8px] py-[10px]">
               {sections.map((section, index) => {
                 const isActive = activeSection === section.id
                 
@@ -596,13 +596,13 @@ function App() {
                   navigateView('leave')
                   setShowMenu(true)
                 }}
-                className={`text-right text-[11px] font-extrabold underline decoration-solid underline-offset-2 transition-all duration-200 whitespace-nowrap w-[100px] outline-none focus:outline-none select-none ${
+                className={`text-right text-[11px] font-extrabold underline decoration-solid underline-offset-2 transition-all duration-200 whitespace-nowrap outline-none focus:outline-none select-none ${
                   darkMode
                     ? 'text-[#E7E7E7] hover:text-[#ffffff] hover:opacity-100'
                     : 'text-[#191717] hover:text-[#000000] hover:opacity-100'
                 } opacity-70`}
               >
-                leave your mark
+                leave a memorabilia
               </button>
             </div>
           )}
@@ -623,8 +623,8 @@ function App() {
          >
           {/* About Section */}
           <section id="about" className="relative mb-[30px] max-w-[534px] pt-[min(92px,18vw)]">
-            {/* Dark/Light mode toggle */}
-            <div className="absolute top-0 left-0 z-10">
+            {/* Same offset as production: the pill sits just above the greeting. */}
+            <div className="absolute left-0 z-10" style={{ top: 'calc(min(92px, 18vw) - 27px)' }}>
               <button
                 onClick={() => setDarkMode(!darkMode)}
                 className="flex items-center justify-center h-[24px] w-[101px] cursor-pointer group outline-none focus:outline-none"
@@ -665,7 +665,7 @@ function App() {
                 <span className={showCursor ? 'opacity-100' : 'opacity-0'}>|</span>
               </span>
             </h1>
-            
+
             <div className={`text-[12px] md:text-[13px] leading-relaxed mb-[20px] font-['Manrope'] ${darkMode ? 'text-[#E7E7E7]' : 'text-[#191717]'}`}>
               <p className="mb-[10px]">
                 <span>I do </span>
@@ -687,9 +687,8 @@ function App() {
               <p className="mb-[-5px]">Currently: reworking my GitHub, brainstorming projects, and recovering from exams :)</p>
             </div>
 
-            {/* Social links + leave your mark — space below pushes work & rest of page down */}
-            <div className="flex flex-col gap-[10px] mb-[32px]">
-              <div className="flex gap-[20px] items-center">
+            {/* Social links + leave a memorabilia — space below pushes work & rest of page down */}
+            <div className="mb-[32px] flex items-center gap-[20px]">
               <a 
                 href="https://www.linkedin.com/in/freda-z-984442210/" 
                 target="_blank" 
@@ -714,15 +713,13 @@ function App() {
                   src={imgGithub} 
                 />
               </a>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigateView('leave')}
-              className="mt-[8px] text-[11px] font-['Manrope'] underline decoration-solid underline-offset-2 opacity-70 hover:opacity-100"
-            >
-              leave your mark ↗
-            </button>
+              <button
+                type="button"
+                onClick={() => navigateView('leave')}
+                className={`text-[11px] font-['Manrope'] underline decoration-solid underline-offset-2 opacity-70 hover:opacity-100 ${darkMode ? 'text-[#E7E7E7]' : 'text-[#191717]'}`}
+              >
+                leave a memorabilia ↗
+              </button>
             </div>
           </section>
 
