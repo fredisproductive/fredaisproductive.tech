@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --page-inset: clamp(56px, calc(60vw - 510px), 353px);
+}
+
 html,
 body {
   margin: 0;
@@ -117,7 +121,7 @@ a {
   z-index: 1;
   width: min(1440px, 100%);
   margin: 0 auto;
-  padding: 255px 48px 80px 353px;
+  padding: 255px 48px 80px var(--page-inset);
 }
 
 .about-section {
@@ -130,6 +134,7 @@ a {
 }
 
 .intro-heading {
+  max-width: 100%;
   margin: 0;
   font-family: 'Source Serif 4', serif;
   font-size: 64px;
@@ -163,6 +168,7 @@ a {
 .bio {
   position: relative;
   max-width: 873px;
+  min-width: 0;
   color: #3a3838;
   font-size: 18px;
   line-height: 1.35;
@@ -195,12 +201,12 @@ a {
 
 .bio-lead {
   color: #ed4240;
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .bio-lead-blur {
   color: inherit;
-  font-size: 20px;
+  font-size: 22px;
 }
 
 .bio strong,
@@ -240,41 +246,27 @@ a {
 .socials {
   display: flex;
   align-items: center;
-  gap: 30px;
-  margin-top: 28px;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 24px;
 }
 
 .social-linkedin,
 .social-github {
   display: block;
   position: relative;
-  overflow: visible;
-}
-
-.social-linkedin {
-  width: 65px;
-  height: 65px;
-}
-
-.social-github {
-  width: 70px;
-  height: 70px;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
 }
 
 .social-linkedin img,
 .social-github img {
-  position: absolute;
-  max-width: none;
-}
-
-.social-linkedin img {
-  top: -16px;
-  left: -20px;
-}
-
-.social-github img {
-  top: -16px;
-  left: -20px;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
 }
 
 .listing-section {
@@ -318,7 +310,7 @@ a {
 
 .tree-entry {
   display: grid;
-  grid-template-columns: 34px 1fr;
+  grid-template-columns: 34px minmax(0, 1fr);
   align-items: start;
   min-height: 0;
   font-family: 'IBM Plex Mono', monospace;
@@ -365,6 +357,7 @@ a {
 }
 
 .tree-body {
+  min-width: 0;
   font-family: 'Manrope', sans-serif;
   padding-bottom: 8px;
 }
@@ -372,12 +365,17 @@ a {
 .tree-org-row {
   display: flex;
   align-items: baseline;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 6px;
 }
 
 .tree-org {
   display: inline-flex;
   align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 0;
   border: 0;
   background: transparent;
@@ -403,7 +401,7 @@ a {
 .tree-role,
 .tree-desc {
   display: grid;
-  grid-template-columns: 34px 1fr;
+  grid-template-columns: 34px minmax(0, 1fr);
   align-items: start;
   margin: 5px 0 0;
   font-size: 16px;
@@ -433,9 +431,16 @@ a {
   position: fixed;
   top: 0;
   left: 0;
-  width: max(72px, calc((100vw - 1440px) / 2 + 315px));
+  display: block;
+  width: max(26px, calc(var(--page-inset) - 30px));
   height: 100vh;
   z-index: 25;
+}
+
+@media (min-width: 1440px) {
+  .left-nav {
+    width: calc((100vw - 1440px) / 2 + var(--page-inset) - 30px);
+  }
 }
 
 .left-nav-track {
@@ -477,6 +482,7 @@ a {
 }
 
 .left-nav-menu button {
+  position: relative;
   padding: 0;
   border: 0;
   background: transparent;
@@ -492,6 +498,31 @@ a {
 
 .left-nav-menu button {
   opacity: 0.7;
+}
+
+.left-nav-label-blur {
+  position: absolute;
+  inset: 0;
+  color: #fff;
+  -webkit-text-stroke: 8px #fff;
+  filter: blur(7px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.left-nav-label-sharp {
+  position: relative;
+  z-index: 1;
+}
+
+.site-shell.dark .left-nav-label-blur {
+  color: #000;
+  -webkit-text-stroke-color: #000;
+  -webkit-text-stroke-width: 8px;
+  filter: blur(8px);
+  mix-blend-mode: multiply;
 }
 
 .left-nav-menu button.is-active,
@@ -581,11 +612,7 @@ html.dark .social-github img {
 
 @media (max-width: 1100px) {
   .page-content {
-    padding: 220px 32px 72px 120px;
-  }
-
-  .left-nav {
-    width: 108px;
+    padding: 220px 32px 72px var(--page-inset);
   }
 
   .intro-heading {
@@ -595,7 +622,7 @@ html.dark .social-github img {
 
 @media (max-width: 768px) {
   .page-content {
-    padding: 120px 20px 64px;
+    padding: 112px 20px 64px var(--page-inset);
   }
 
   .theme-toggle {
@@ -608,11 +635,93 @@ html.dark .social-github img {
   }
 
   .bio,
-  .bio-lead {
+  .bio-lead,
+  .bio-lead-blur {
     font-size: 16px;
+  }
+
+  .bio-lead,
+  .bio-lead-blur {
+    font-size: 20px;
+  }
+
+  .intro-heading {
+    font-size: 38px;
+  }
+
+  .section-heading {
+    font-size: 28px;
+  }
+
+  .section-intro {
+    font-size: 16px;
+  }
+
+  .tree-org {
+    font-size: 16px;
+  }
+
+  .tree-role {
+    font-size: 14px;
+  }
+
+  .tree-desc {
+    font-size: 14px;
   }
 
   .listing-section {
     margin-top: 72px;
+  }
+
+  .social-linkedin,
+  .social-github {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+  }
+
+  footer {
+    position: relative !important;
+    bottom: auto !important;
+    margin-top: 24px;
+  }
+}
+
+@media (max-width: 360px) {
+  .intro-heading {
+    font-size: 34px;
+  }
+
+  .social-linkedin,
+  .social-github {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 768px) and (max-height: 700px) {
+  .page-content {
+    padding-top: 96px;
+  }
+
+  .intro-heading-wrap {
+    margin-bottom: 20px;
+  }
+
+  .bio p {
+    margin-bottom: 12px;
+  }
+
+  .socials {
+    gap: 14px;
+    margin-top: 16px;
+  }
+
+  .social-linkedin,
+  .social-github {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
   }
 }

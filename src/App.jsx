@@ -449,7 +449,7 @@ function App() {
 
       <div
         ref={lineRef}
-        className="left-nav hidden md:block"
+        className="left-nav"
         onMouseEnter={openMenu}
         onMouseLeave={closeMenuSoon}
       >
@@ -472,7 +472,8 @@ function App() {
                 onClick={() => scrollToSection(section.id)}
                 className={`${ink} ${activeSection === section.id ? 'is-active' : ''}`}
               >
-                {section.label}
+                <span className="left-nav-label-blur" aria-hidden="true">{section.label}</span>
+                <span className="left-nav-label-sharp">{section.label}</span>
               </button>
             ))}
           </nav>
@@ -503,7 +504,7 @@ function App() {
 
           <div className="socials">
             <a
-              href="https://www.linkedin.com/in/freda-z-984442210/"
+              href="https://www.linkedin.com/in/freda-z/"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="LinkedIn"
